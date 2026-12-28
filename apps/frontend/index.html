@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Cloud Native Platform on GCP</title>
+<style>
+  :root {
+    --bg: #f4f7fb; --fg: #1c2733; --muted: #566676; --line: #c9d5e2;
+    --accent: #1a73e8; --on-accent: #ffffff; --code-bg: #e6edf6; --code-fg: #14222f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #101923; --fg: #e3e9f0; --muted: #9aa9b8; --line: #2b3947;
+      --accent: #8ab4f8; --on-accent: #101923; --code-bg: #17232f; --code-fg: #d9e4ef;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 16px/1.6 system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 40px 20px 56px; }
+  h1 { font-size: clamp(1.7rem, 4vw, 2.3rem); line-height: 1.15; margin: 0 0 10px; }
+  .intro { color: var(--muted); margin: 0 0 20px; }
+  .live { border-left: 3px solid var(--accent); padding: 6px 14px; margin: 0 0 36px; }
+  .steps { list-style: none; counter-reset: s; margin: 0 0 12px 15px; padding: 0; border-left: 2px solid var(--line); }
+  .steps li { counter-increment: s; position: relative; padding: 0 0 30px 30px; }
+  .steps li::before { content: counter(s); position: absolute; left: -17px; top: 0; width: 32px; height: 32px;
+    border-radius: 50%; background: var(--accent); color: var(--on-accent); font-weight: 700;
+    display: grid; place-items: center; }
+  h2 { font-size: 1.1rem; line-height: 32px; margin: 0 0 6px; }
+  p { margin: 0 0 10px; }
+  pre { margin: 0 0 4px; padding: 12px 14px; overflow-x: auto; background: var(--code-bg); color: var(--code-fg);
+        border-radius: 6px; font: 13px/1.55 Consolas, "Cascadia Mono", Menlo, monospace; }
+  code { font-family: Consolas, "Cascadia Mono", Menlo, monospace; font-size: 0.92em; background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+  .lessons { border-top: 1px solid var(--line); padding-top: 20px; }
+  .lessons h2 { line-height: 1.3; }
+  .lessons ul { margin: 0; padding-left: 20px; }
+  footer { margin-top: 32px; color: var(--muted); font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>Cloud Native Platform on GCP</h1>
+  <p class="intro">Terraform and Google Kubernetes Engine (GKE) </p>
+  <p class="live"><strong>Live check:</strong> <span id="msg">Checking the backend…</span></p>
+
+  <ol class="steps">
+    <li>
+      <h2>Create the folders and the repo</h2>
+      <p>Run this inside <code>ProjectGCP</code>. Only the overlay and the infra change, so apps and deploy/base are copied from the Azure project.</p>
+<pre>New-Item -ItemType Directory -Force -Path apps, deploy\overlays\gcp, docs, infra\bootstrap, infra\gcp
+Copy-Item ..\ProjectAzure\apps\* .\apps -Recurse
+Copy-Item ..\ProjectAzure\deploy\base .\deploy -Recurse
+git init; git branch -M main
+git remote add origin https://github.com/itsprajaktaapte/terraformmagic-gcp-gke.git</pre>
+    </li>
+    <li>
+      <h2>Create the GCP project and a budget alert</h2>
+      <p>In the console, create a project and note the project ID, not the name. Link billing, then add a budget alert before creating anything.</p>
+    </li>
+    <li>
+      <h2>Sign in with gcloud</h2>
+      <p>Terraform uses the application-default login. kubectl needs the auth plugin to reach GKE.</p>
+<pre>gcloud auth login
+gcloud auth application-default login
+gcloud config set project &lt;PROJECT_ID&gt;
+gcloud components install gke-gcloud-auth-plugin</pre>
+    </li>
+    <li>
+      <h2>Enable the APIs</h2>
+<pre>gcloud services enable compute.googleapis.com container.googleapis.com artifactregistry.googleapis.com cloudbuild.googleapis.com iam.googleapis.com cloudresourcemanager.googleapis.com</pre>
+    </li>
+    <li>
+      <h2>Check the CPU quota</h2>
+      <p>Look for <code>CPUS</code> in the output and make sure at least 4 are free. Region: Sydney.</p>
+<pre>gcloud compute regions describe australia-southeast1</pre>
+    </li>
+    <li>
+      <h2>Bootstrap the remote state</h2>
+      <p><code>infra/bootstrap</code> creates a Cloud Storage bucket (versioning on) for the Terraform state. Bucket names are globally unique. This step uses local state.</p>
+<pre>cd infra\bootstrap
+terraform init
+terraform plan
+terraform apply</pre>
+    </li>
+    <li>
+      <h2>Create the main infrastructure</h2>
+      <p><code>infra/gcp</code> keeps its state in the bucket (<code>backend.tf</code>). It creates a VPC and subnet, an Artifact Registry repository, a zonal GKE cluster with 2 e2-medium nodes, and a node service account that can read images.</p>
+<pre>cd ..\gcp
+terraform init
+terraform plan
+terraform apply</pre>
+    </li>
+    <li>
+      <h2>Connect to the cluster</h2>
+<pre>gcloud container clusters get-credentials cnp-gke --zone australia-southeast1-a
+kubectl get nodes</pre>
+    </li>
+    <li>
+      <h2>Build and push the images</h2>
+<pre>gcloud auth configure-docker australia-southeast1-docker.pkg.dev
+$REG = "australia-southeast1-docker.pkg.dev/&lt;PROJECT_ID&gt;/&lt;REPO&gt;"
+docker build -t "$REG/cnp-backend:v1" ./apps/backend
+docker build -t "$REG/cnp-frontend:v1" ./apps/frontend
+docker push "$REG/cnp-backend:v1"
+docker push "$REG/cnp-frontend:v1"</pre>
+    </li>
+    <li>
+      <h2>Deploy the app</h2>
+      <p>In <code>deploy/overlays/gcp/kustomization.yaml</code>, the image <code>name</code> must match the base exactly (<code>cnp-backend</code>, <code>cnp-frontend</code>). <code>newName</code> is the Artifact Registry path. Open the frontend EXTERNAL-IP on port 80.</p>
+<pre>kubectl kustomize deploy/overlays/gcp
+kubectl apply -k deploy/overlays/gcp
+kubectl get pods,svc -n cnp</pre>
+    </li>
+    <li>
+      <h2>Add the Cloud Build pipeline</h2>
+      <p><code>cloudbuild.yaml</code> builds both images, pushes them to Artifact Registry and runs <code>kubectl apply -k</code>. Connect the GitHub repo in Cloud Build and add a trigger for pushes to main. Give the build service account permission to push images and deploy to GKE. Use a quoted build ID as the image tag.</p>
+    </li>
+    <li>
+      <h2>Test the automatic release</h2>
+      <p>Change this page, push, and watch the build. Then check that the pods are new and the image tag changed.</p>
+<pre>git add .
+git commit -m "update page"
+git push
+kubectl get pods -n cnp
+kubectl get deploy -n cnp -o wide</pre>
+    </li>
+    <li>
+      <h2>Clean up</h2>
+      <p>Destroy <code>infra/gcp</code> first, because its state lives in the bucket. Destroy bootstrap only when the report is finished. Check the billing report the next day.</p>
+<pre>kubectl delete -k deploy/overlays/gcp
+cd infra\gcp
+terraform destroy
+cd ..\bootstrap
+terraform destroy</pre>
+    </li>
+  </ol>
+
+  <footer>Terraformmagic on GCP: GKE notes</footer>
+</div>
+
+<script>
+  fetch('/api/hello')
+    .then(function (r) { return r.json(); })
+    .then(function (d) { document.getElementById('msg').textContent = d.message; })
+    .catch(function () { document.getElementById('msg').textContent = 'Backend not reachable yet.'; });
+</script>
+</body>
+</html>

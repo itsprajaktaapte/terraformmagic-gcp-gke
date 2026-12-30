@@ -48,7 +48,41 @@
 
   <ol class="steps">
     <li>
+<<<<<<< HEAD
       <h2>Create project folders and create Github repo</h2>
+=======
+      <h2>Create project folders and Github repo</h2>
+      <p style="font-family: monospace; white-space: pre;">
+ProjectGCP/
+├── apps/
+│   ├── backend/
+│   │   ├── Dockerfile
+│   │   ├── package.json
+│   │   └── server.js
+│   └── frontend/
+│       ├── Dockerfile
+│       ├── index.html
+│       └── nginx.conf
+├── deploy/
+│   ├── base/
+│   │   ├── backend-deployment.yaml
+│   │   ├── backend-service.yaml
+│   │   ├── frontend-deployment.yaml
+│   │   ├── frontend-service.yaml
+│   │   ├── kustomization.yaml
+│   │   └── namespace.yaml
+│   └── overlays/
+│       └── gcp/
+│           └── kustomization.yaml
+├── docs/
+├── infra/
+│   ├── bootstrap/
+│   └── gcp/
+├── .gitignore
+└── cloudbuild.yaml
+</p>
+ <p>create github repository - terraformmagic-gcp-gke</p>
+>>>>>>> 9d70786 (front-end code Modified)
     </li>
     <li>
       <h2>Create the GCP project and a budget alert</h2>
@@ -65,11 +99,6 @@ gcloud components install gke-gcloud-auth-plugin</pre>
     <li>
       <h2>Enable the APIs</h2>
 <pre>gcloud services enable compute.googleapis.com container.googleapis.com artifactregistry.googleapis.com cloudbuild.googleapis.com iam.googleapis.com cloudresourcemanager.googleapis.com</pre>
-    </li>
-    <li>
-      <h2>Check the CPU quota</h2>
-      <p>Look for <code>CPUS</code> in the output and make sure at least 4 are free. Region: Sydney.</p>
-<pre>gcloud compute regions describe australia-southeast1</pre>
     </li>
     <li>
       <h2>Bootstrap the remote state</h2>

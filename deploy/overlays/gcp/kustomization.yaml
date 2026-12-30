@@ -1,0 +1,11 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+images:
+  - name: cnp-backend
+    newName: australia-southeast1-docker.pkg.dev/cnp-gke/cnp-images/cnp-backend
+    newTag: v1
+  - name: cnp-frontend
+    newName: australia-southeast1-docker.pkg.dev/cnp-gke/cnp-images/cnp-frontend
+    newTag: v1

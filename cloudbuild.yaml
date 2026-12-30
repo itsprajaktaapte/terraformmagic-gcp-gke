@@ -1,0 +1,39 @@
+substitutions:
+  _REGION: australia-southeast1
+  _ZONE: australia-southeast1-a
+  _REPO: cnp-images
+  _CLUSTER: cnp-gke
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+
+steps:
+  - id: build-backend
+    name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/cnp-backend:$BUILD_ID", "./apps/backend"]
+
+  - id: build-frontend
+    name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/cnp-frontend:$BUILD_ID", "./apps/frontend"]
+
+  - id: push-images
+    name: gcr.io/cloud-builders/docker
+    entrypoint: bash
+    args:
+      - -ce
+      - |
+        docker push ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/cnp-backend:$BUILD_ID
+        docker push ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/cnp-frontend:$BUILD_ID
+
+  - id: deploy
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:latest
+    entrypoint: bash
+    args:
+      - -ce
+      - |
+        gcloud container clusters get-credentials ${_CLUSTER} --zone ${_ZONE} --project $PROJECT_ID
+        sed -i "s|newTag: .*|newTag: \"$BUILD_ID\"|" deploy/overlays/gcp/kustomization.yaml
+        cat deploy/overlays/gcp/kustomization.yaml
+        kubectl apply -k deploy/overlays/gcp
+        kubectl rollout status deployment/backend -n cnp --timeout=180s
+        kubectl rollout status deployment/frontend -n cnp --timeout=180s

@@ -48,13 +48,7 @@
 
   <ol class="steps">
     <li>
-      <h2>Create the folders and the repo</h2>
-      <p>Run this inside <code>ProjectGCP</code>. Only the overlay and the infra change, so apps and deploy/base are copied from the Azure project.</p>
-<pre>New-Item -ItemType Directory -Force -Path apps, deploy\overlays\gcp, docs, infra\bootstrap, infra\gcp
-Copy-Item ..\ProjectAzure\apps\* .\apps -Recurse
-Copy-Item ..\ProjectAzure\deploy\base .\deploy -Recurse
-git init; git branch -M main
-git remote add origin https://github.com/itsprajaktaapte/terraformmagic-gcp-gke.git</pre>
+      <h2>Create project folders and create Github repo</h2>
     </li>
     <li>
       <h2>Create the GCP project and a budget alert</h2>
